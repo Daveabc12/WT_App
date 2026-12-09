@@ -236,6 +236,17 @@ details.funds .entry{grid-template-columns:1fr 130px}
     <p class="small muted" style="margin:0" id="priceInfo"></p>
   </div>
   <div class="card">
+    <h2>Import holdings</h2>
+    <p class="small muted" style="margin-top:0">Paste a table (e.g. copied from Excel) with columns <b>Platform · Name · Units · Code</b>, or pick a .txt/.csv file. Platforms are matched by name. A fund already there (same code) just gets its units updated from the date below.</p>
+    <textarea id="impText" rows="6" style="width:100%;font-size:13px" placeholder="HL&#9;Lloyds Banking Group plc&#9;18,593&#9;LLOY"></textarea>
+    <div class="row" style="margin-top:8px">
+      <input type="file" id="impFile" accept=".txt,.csv,.tsv,text/plain,text/csv" style="flex:2">
+      <label class="f" style="max-width:170px">Units held from<input type="date" id="impDate"></label>
+    </div>
+    <button class="btn" id="impGo" style="margin-top:10px">Import</button>
+    <div class="small" id="impOut" style="margin-top:8px"></div>
+  </div>
+  <div class="card">
     <h2>Backup</h2>
     <p class="small muted" style="margin-top:0" id="backupInfo"></p>
     <div class="row">
@@ -256,7 +267,7 @@ details.funds .entry{grid-template-columns:1fr 130px}
     <h2>Danger zone</h2>
     <button class="btn danger" id="wipe">Delete all data on this device</button>
   </div>
-  <p class="small muted" style="text-align:center">Wealth Tracker v1.1</p>
+  <p class="small muted" style="text-align:center">Wealth Tracker v1.2</p>
 </section>
 </main>
 
@@ -716,6 +727,34 @@ $('rsFile').addEventListener('change',async e=>{
     if(!S.ui.sel||!S.ui.sel.length)S.ui.sel=['G:total','G:pension','G:other'];migrateUnits();
     save();toast('Restored');showTab('dash');
   }catch(err){alert('Could not restore: '+err.message)}finally{e.target.value=''}});
+/* ---------- import holdings ---------- */
+$('impFile').addEventListener('change',async e=>{const f=e.target.files[0];if(f)$('impText').value=await f.text();e.target.value=''});
+function splitRow(l){
+  if(l.includes('\t'))return l.split('\t');
+  if(/\s{2,}/.test(l))return l.split(/\s{2,}/);
+  const out=[];let cur='',q=false;for(const ch of l){if(ch==='"')q=!q;else if(ch===','&&!q){out.push(cur);cur=''}else cur+=ch}out.push(cur);return out}
+const cleanName=n=>n.replace(/\s*\*\d+\s*$/,'').replace(/\s*\((?:LSE|FUND):[^)]*\)\s*$/i,'').trim();
+$('impGo').addEventListener('click',()=>{
+  const date=$('impDate').value||todayISO();const lines=$('impText').value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+  let added=0,upd=0;const skipped=[],noPrice=[];
+  for(const l of lines){
+    const c=splitRow(l).map(x=>x.trim());if(c.length<2)continue;
+    const [plat,nameRaw,unitsRaw='',code='']=c;
+    const units=num(unitsRaw);
+    if(/^platform$/i.test(plat))continue;
+    const p=tops().find(a=>a.name.trim().toLowerCase()===plat.toLowerCase());
+    if(!p){skipped.push(plat+' / '+nameRaw);continue}
+    const name=cleanName(nameRaw);
+    let f=fundsOf(p.id).find(x=>(code&&normCode(x.code)===normCode(code))||(!code&&x.name===name));
+    if(!f){f={id:uid('f'),name,group:p.group,colour:nextColour(),archived:false,parentId:p.id,code,units:null,unitsHist:[]};S.accounts.push(f);added++}else upd++;
+    if(!isNaN(units)){f.unitsHist=(f.unitsHist||[]).filter(x=>x.from!==date);f.unitsHist.push({from:date,units});f.unitsHist.sort((a,b)=>a.from.localeCompare(b.from));f.units=f.unitsHist[f.unitsHist.length-1].units}
+    if(code&&!priceEntry(code))noPrice.push(name);
+  }
+  save();$('impText').value='';
+  $('impOut').innerHTML=`<span class="up">✓</span> ${added} funds added, ${upd} updated.`+
+    (skipped.length?`<br><span style="color:#e9c46a">No platform with that name (add it in Accounts first): ${skipped.map(esc).join('; ')}</span>`:'')+
+    (noPrice.length?`<br><span class="muted">Not in the price list (enter values by hand, or add to watchlist.txt): ${noPrice.map(esc).join('; ')}</span>`:'');
+});
 $('wipe').addEventListener('click',()=>{if(confirm('Delete ALL Wealth Tracker data on this device? Make a backup first if unsure.')&&confirm('Really delete everything?')){S=blank();S.ui={range:'ALL',sel:['G:total','G:pension','G:other'],valMode:'lines',grMode:'pct',rebase:100000};save();toast('Deleted');showTab('dash')}});
 
 /* ================= start ================= */

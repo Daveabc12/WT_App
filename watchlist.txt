@@ -1,21 +1,42 @@
 # Wealth Tracker price watchlist  (public file: codes only, never amounts)
 # One fund per line:   CODE   [YAHOO-SYMBOL]   [other codes you might type in the app]
-# CODE can be an LSE ticker (e.g. VHYL) or an ISIN. If the Yahoo symbol is left
-# out, the updater looks it up from the ISIN / adds .L to the ticker.
-# Lines starting with # are ignored.
+# CODE can be an LSE ticker (e.g. VHYL) or an ISIN. Lines starting with # are ignored.
 
-# --- Equity sleeve ---
-IE00BYV24X31  0P00019J09.L  BYV24X3        # Guinness Emerging Markets Equity Income (GBP Dist)
+# ===== Current holdings =====
+# --- Shares & ETFs (LSE) ---
+LCJP          LCJP.L                       # Amundi MSCI Japan UCITS ETF Acc
+CSH2          CSH2.L                       # Amundi Smart Overnight Return GBP ETF
+ANTO          ANTO.L                       # Antofagasta plc
+TIN           TIN.L                        # Cornish Metals plc
+LLOY          LLOY.L                       # Lloyds Banking Group plc
+SBRY          SBRY.L                       # J Sainsbury plc
+IGG           IGG.L                        # IG Group Holdings plc
+BGEO          BGEO.L                       # Lion Finance Group plc
+MPE           MPE.L                        # M.P. Evans Group plc
+VHYG          VHYG.L                       # Vanguard FTSE All-World High Div Yield ETF (Acc)
+
+# --- Funds (OEICs / unit trusts) ---
+IE00BYV24X31  0P00019J09.L  BYV24X3        # Guinness Emerging Markets Equity Income F Inc
+GB00BQVVWL82  0P0001RI3X.L  BQVVWL8        # HL Multi-Index Moderately Adventurous A Acc
+GB00BG0QP042  0P000102LY.L  BG0QP04        # L&G European Index C Acc
+GB00B0117D35  0P000029CD.L  B0117D3        # Man Income Professional Inc D
+IE00B4TCHT23  0P0000VRZS.L  B4TCHT2        # Polar Capital Financial Credit I Inc
+IE00B61ZVB30  0P000136HH.L  B61ZVB3        # Ranmore Global Equity Investor Acc
+IE00BJBQC361  0P000121EC.L  BJBQC36        # Royal London Sterling Extra Yield Bond Y Inc
+GB00B5B74684  0P0000KSP5.L  B5B7468        # Vanguard FTSE UK Equity Income Index Inc
+GB00B5ZX1M70  0P0000W36K.L  B5ZX1M7        # Artemis Global Income I Acc
+GB00BN091B58  0P0001RA2C.L  BN091B5        # iShares Up to 10 Yrs Gilts Index (UK) D Acc
+GB00BJ02KY25  0P000127WE.L  BJ02KY2        # Orbis OEIC Global Balanced Standard
+GB00B3PM1190  0P0000T364.L  B3PM119        # Schroder Income Z Acc
+
+# Not on Yahoo - enter by hand in the app:
+#   BF2DQ81  Retail Charity Bonds (Golden Lane Housing) 3.9% 2027
+
+# ===== Planned portfolio (kept so price history builds up ahead of the move) =====
 H50E          H50E.L                       # HSBC EURO STOXX 50 UCITS ETF
 GGRP          GGRP.L                       # WisdomTree Global Quality Dividend Growth
-VHYL          VHYL.L                       # Vanguard FTSE All-World High Div Yield
-GB00B5B74684  0P0000KSP5.L  B5B7468        # Vanguard FTSE UK Equity Income Index Inc
-GB00B0117D35  0P000029CD.L  B0117D3        # Man Income Professional Inc D
+VHYL          VHYL.L                       # Vanguard FTSE All-World High Div Yield (Dist)
 JEGP          JEGP.L                       # JPM Global Equity Premium Income ETF
-LLOY          LLOY.L                       # Lloyds Banking Group plc
-
-# --- Fixed-income sleeve ---
-CSH2          CSH2.L                       # Amundi Smart Overnight Return GBP
 IGLS          IGLS.L                       # iShares UK Gilts 0-5yr ETF
 GB00BJ4KW800  0P0001FSWG.L  BJ4KW80        # Royal London Short Duration Credit M Inc
 IE00B8RHFL59  0P0000Y1HH.L  B8RHFL5        # PIMCO GIS Income Instl GBP Hedged Inc
