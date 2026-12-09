@@ -187,9 +187,10 @@ details.funds .entry{grid-template-columns:1fr 130px}
     <div class="row" style="margin-top:8px">
       <label class="f">Ticker / SEDOL / ISIN (optional)<input type="text" id="newFundCode" placeholder="e.g. VHYL or B5B7468"></label>
       <label class="f">Units held (optional)<input type="text" id="newFundUnits" inputmode="decimal"></label>
+      <label class="f">Held since<input type="date" id="newFundSince"></label>
     </div>
     <button class="btn" id="addFund" style="margin-top:10px">Add fund</button>
-    <p class="small muted">The code and units will be used for automatic price updates in a later version. For now, fund values are entered by hand.</p>
+    <p class="small muted">With a code that's in the price list and the units held, the fund's value is worked out automatically every day (units × latest price). Funds with no code are entered by hand. Set "Held since" to an earlier date to back-fill the fund's history from past prices.</p>
   </div>
 </section>
 
@@ -231,6 +232,10 @@ details.funds .entry{grid-template-columns:1fr 130px}
 <section class="tab" id="tab-more">
   <div class="note">🔒 Your figures are saved only on this device, in this browser/app. Nothing is sent anywhere. Back up regularly, because clearing site data or uninstalling deletes them.</div>
   <div class="card">
+    <h2>Fund prices</h2>
+    <p class="small muted" style="margin:0" id="priceInfo"></p>
+  </div>
+  <div class="card">
     <h2>Backup</h2>
     <p class="small muted" style="margin-top:0" id="backupInfo"></p>
     <div class="row">
@@ -251,7 +256,7 @@ details.funds .entry{grid-template-columns:1fr 130px}
     <h2>Danger zone</h2>
     <button class="btn danger" id="wipe">Delete all data on this device</button>
   </div>
-  <p class="small muted" style="text-align:center">Wealth Tracker v1.0</p>
+  <p class="small muted" style="text-align:center">Wealth Tracker v1.1</p>
 </section>
 </main>
 
@@ -299,6 +304,24 @@ function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show')
 const acc=id=>S.accounts.find(a=>a.id===id);
 const tops=()=>S.accounts.filter(a=>!a.parentId);
 const fundsOf=pid=>S.accounts.filter(a=>a.parentId===pid);
+/* ---------- prices (public data from prices.json) & units ---------- */
+const PKEY='wealthTracker.prices';
+let P={updated:null,prices:{},errors:{}},PMAP={};
+const normCode=c=>String(c||'').toUpperCase().replace(/\s+/g,'');
+function buildPMap(){PMAP={};for(const [k,e] of Object.entries(P.prices||{})){e._d=Object.keys(e.h||{}).sort();
+  const keys=[k,e.symbol,(e.symbol||'').replace(/\.L$/i,''),...(e.aliases||[])];for(const x of keys)if(x)PMAP[normCode(x)]=e}}
+try{P=JSON.parse(localStorage.getItem(PKEY))||P}catch(e){}
+buildPMap();
+async function loadPrices(){try{const r=await fetch('prices.json',{cache:'no-store'});if(!r.ok)return;const j=await r.json();
+  if(j&&j.prices){P=j;try{localStorage.setItem(PKEY,JSON.stringify(j))}catch(e){}buildPMap();render()}}catch(e){}}
+function priceEntry(code){const c=normCode(code);if(!c)return null;return PMAP[c]||PMAP[c+'.L']||null}
+function priceAt(e,date){const d=e._d;let lo=0,hi=d.length-1,ans=-1;while(lo<=hi){const m=(lo+hi)>>1;if(d[m]<=date){ans=m;lo=m+1}else hi=m-1}
+  return ans<0?null:{d:d[ans],p:e.h[d[ans]]}}
+function unitsOn(f,date){let u=null;for(const x of (f.unitsHist||[]))if(x.from<=date)u=x.units;return u}
+function autoValue(f,date){if(!f.parentId)return null;const e=priceEntry(f.code);if(!e)return null;const u=unitsOn(f,date);if(u==null)return null;
+  const p=priceAt(e,date);return p?{v:Math.round(u*p.p*100)/100,u,p:p.p,pd:p.d}:null}
+function migrateUnits(){for(const a of S.accounts){if(a.parentId&&!a.unitsHist){a.unitsHist=a.units!=null?[{from:'1900-01-01',units:a.units}]:[]}}}
+migrateUnits();
 function nextColour(){const used=new Set(S.accounts.map(a=>a.colour));return PALETTE.find(c=>!used.has(c))||PALETTE[S.accounts.length%PALETTE.length]}
 
 /* ================= model ================= */
@@ -308,7 +331,9 @@ function buildModel(){
   const M={};
   for(const a of S.accounts){
     const arr=new Array(D.length);let last=null;
-    for(let i=0;i<D.length;i++){const v=S.entries[D[i]][a.id];if(v!=null&&!isNaN(v))last=v;arr[i]=last}
+    for(let i=0;i<D.length;i++){const v=S.entries[D[i]][a.id];
+      if(v!=null&&!isNaN(v))last=v;else if(a.parentId){const av=autoValue(a,D[i]);if(av)last=av.v}
+      arr[i]=last}
     M[a.id]=arr;
   }
   return {D,M};
@@ -496,19 +521,24 @@ $('rebaseVal').addEventListener('change',e=>{const v=num(e.target.value);if(v>0)
 
 /* ================= update ================= */
 let histAll=false;
+const fmtUpd=u=>{const d=new Date(u.replace('Z',':00Z'));return isNaN(d)?u:d.toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})};
 function lastKnown(id,date){const D=Object.keys(S.entries).filter(d=>d<=date).sort();for(let i=D.length-1;i>=0;i--){const v=S.entries[D[i]][id];if(v!=null)return {v,d:D[i]}}return null}
 function renderUpd(){
   if(!$('updDate').value)$('updDate').value=todayISO();
   const date=$('updDate').value;const ex=S.entries[date];
-  $('updState').textContent=ex?'Editing the saved entry for this date.':'New entry. Boxes are pre-filled with the latest values, so just change what has moved.';
+  $('updState').textContent=(ex?'Editing the saved entry for this date.':'New entry. Boxes are pre-filled with the latest values, so just change what has moved.')+(P.updated?' Fund prices updated '+fmtUpd(P.updated)+'.':'');
   const live=tops().filter(a=>!a.archived);
   if(!live.length){$('updList').innerHTML='<div class="empty">Add accounts on the <b>Accounts</b> tab first.</div>';}
   else{
-    const inp=a=>{const v=ex&&ex[a.id]!=null?ex[a.id]:(lastKnown(a.id,date)||{}).v;return `<input data-id="${a.id}" inputmode="decimal" value="${v!=null?(+v).toLocaleString('en-GB',{maximumFractionDigits:2}):''}" placeholder="£">`};
+    const fmtIn=v=>(+v).toLocaleString('en-GB',{maximumFractionDigits:2});
+    const inp=a=>{const man=ex&&ex[a.id]!=null?ex[a.id]:null;const av=a.parentId?autoValue(a,date):null;
+      if(av&&man==null)return `<input data-id="${a.id}" data-auto="${av.v}" inputmode="decimal" value="" placeholder="${Math.round(av.v).toLocaleString('en-GB')} auto">`;
+      const v=man!=null?man:(lastKnown(a.id,date)||{}).v;return `<input data-id="${a.id}" inputmode="decimal" value="${v!=null?fmtIn(v):''}" placeholder="£">`};
+    const autoHint=f=>{const av=autoValue(f,date);return av?`<div class="hint">Auto: ${(+av.u).toLocaleString('en-GB',{maximumFractionDigits:4})} units × £${av.p.toFixed(4)} (${fmtD(av.pd)}). Type a value only to override.</div>`:''};
     $('updList').innerHTML=live.map(a=>{
       const fs=fundsOf(a.id).filter(f=>!f.archived);
       let h=`<div class="entry"><div class="nm"><span class="dot" style="background:${a.colour}"></span>${esc(a.name)}</div>${inp(a)}`;
-      if(fs.length)h+=`<details class="funds"><summary>${fs.length} fund${fs.length>1?'s':''} (optional)</summary>${fs.map(f=>`<div class="entry"><div class="nm small">${esc(f.name)}${f.code?` <span class="muted">${esc(f.code)}</span>`:''}</div>${inp(f)}</div>`).join('')}<div class="small muted" data-unalloc="${a.id}" style="padding:6px 0"></div></details>`;
+      if(fs.length)h+=`<details class="funds"><summary>${fs.length} fund${fs.length>1?'s':''} (optional)</summary>${fs.map(f=>`<div class="entry"><div class="nm small">${esc(f.name)}${f.code?` <span class="muted">${esc(f.code)}</span>`:''}</div>${inp(f)}${autoHint(f)}</div>`).join('')}<div class="small muted" data-unalloc="${a.id}" style="padding:6px 0"></div></details>`;
       return h+'</div>';}).join('');
     live.forEach(a=>updUnalloc(a.id));
   }
@@ -522,7 +552,7 @@ function renderUpd(){
 function updUnalloc(pid){
   const el=document.querySelector(`[data-unalloc="${pid}"]`);if(!el)return;
   const P=num(document.querySelector(`#updList input[data-id="${pid}"]`).value);
-  let f=0,n=0;fundsOf(pid).forEach(x=>{const inp=document.querySelector(`#updList input[data-id="${x.id}"]`);const v=inp?num(inp.value):NaN;if(!isNaN(v)){f+=v;n++}});
+  let f=0,n=0;fundsOf(pid).forEach(x=>{const inp=document.querySelector(`#updList input[data-id="${x.id}"]`);let v=inp?num(inp.value):NaN;if(isNaN(v)&&inp&&inp.dataset.auto)v=+inp.dataset.auto;if(!isNaN(v)){f+=v;n++}});
   el.textContent=n?`Funds total ${gbp(f)} · cash/other ${isNaN(P)?'–':gbp(P-f)}`:'';
 }
 $('updList').addEventListener('input',e=>{const d=e.target.closest('.entry');const det=e.target.closest('details');
@@ -544,6 +574,12 @@ $('histList').addEventListener('click',e=>{
 $('histMore').addEventListener('click',()=>{histAll=true;renderUpd()});
 
 /* ================= accounts ================= */
+function priceStatus(f){
+  if(!f.code)return '<div class="small muted" style="margin-top:4px">No code: enter the value by hand in Update.</div>';
+  const e=priceEntry(f.code);
+  if(!e)return `<div class="small" style="margin-top:4px;color:#e9c46a">No price for “${esc(f.code)}” yet. Add it to watchlist.txt on GitHub (see README).</div>`;
+  const av=autoValue(f,todayISO());
+  return `<div class="small" style="margin-top:4px"><span class="up">✓</span> <span class="muted">${esc(e.name)} · £${e.last.p.toFixed(4)} on ${fmtD(e.last.d)}</span>${av?` · <b>${gbp(av.v)}</b>`:' · <span class="muted">set units below for auto value</span>'}</div>`}
 function renderAcc(){
   const T=tops();
   $('accList').innerHTML=T.length?T.map((a,k)=>{
@@ -561,23 +597,36 @@ function renderAcc(){
       <input type="text" value="${esc(f.name)}" data-f="name" data-id="${f.id}" aria-label="Fund name">
       </div><div class="row" style="margin-top:6px">
       <input type="text" value="${esc(f.code||'')}" placeholder="Ticker / SEDOL / ISIN" data-f="code" data-id="${f.id}" style="flex:1;min-width:110px">
-      <input type="text" value="${f.units??''}" placeholder="Units" inputmode="decimal" data-f="units" data-id="${f.id}" style="width:110px">
       <label class="small muted row" style="gap:4px"><input type="checkbox" data-f="archived" data-id="${f.id}" ${f.archived?'checked':''}> Sold</label>
-      <button class="btn sec sm" data-rm="${f.id}">Delete</button></div></div>`;
+      <button class="btn sec sm" data-rm="${f.id}">Delete</button></div>
+      ${priceStatus(f)}
+      <div class="row small" style="margin-top:6px"><span class="muted">Units</span>
+        <input type="text" inputmode="decimal" placeholder="units" data-uu="${f.id}" style="width:110px">
+        <span class="muted">held from</span><input type="date" data-ud="${f.id}" value="${todayISO()}" style="width:150px">
+        <button class="btn sec sm" data-setu="${f.id}">Set</button></div>
+      ${(f.unitsHist||[]).length?`<div class="small muted" style="margin-top:4px">${f.unitsHist.map((x,i)=>`${(+x.units).toLocaleString('en-GB',{maximumFractionDigits:4})} units ${x.from<'1901'?'(all history)':'from '+fmtD(x.from)} <a href="#" data-rmu="${f.id}|${i}" style="color:var(--text-2)">✕</a>`).join(' · ')}</div>`:''}
+      </div>`;
     return h+'</div>'}).join(''):'<div class="empty">No accounts yet. Add one below.</div>';
   $('newFundParent').innerHTML=T.map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('');
 }
 $('accList').addEventListener('change',e=>{
   const el=e.target;const a=acc(el.dataset.id);if(!a||!el.dataset.f)return;const f=el.dataset.f;
-  if(f==='archived')a.archived=el.checked;else if(f==='units'){const v=num(el.value);a.units=isNaN(v)?null:v}
+  if(f==='archived')a.archived=el.checked;
   else if(f==='name'){if(!el.value.trim()){el.value=a.name;return}a.name=el.value.trim()}
-  else a[f]=el.value;
-  save();toast('Saved');
+  else a[f]=el.value.trim();
+  save();toast('Saved');if(f==='code')renderAcc();
 });
 $('accList').addEventListener('click',e=>{
   const mv=e.target.closest('[data-mv]');
   if(mv){const T=tops();const k=T.findIndex(a=>a.id===mv.dataset.id);const j=k+ +mv.dataset.mv;if(j<0||j>=T.length)return;
     const ia=S.accounts.indexOf(T[k]),ib=S.accounts.indexOf(T[j]);[S.accounts[ia],S.accounts[ib]]=[S.accounts[ib],S.accounts[ia]];save();renderAcc();return}
+  const su=e.target.closest('[data-setu]');
+  if(su){const f=acc(su.dataset.setu);const u=num(document.querySelector(`[data-uu="${f.id}"]`).value);const d=document.querySelector(`[data-ud="${f.id}"]`).value;
+    if(isNaN(u)||u<0||!d){alert('Enter the number of units and a date.');return}
+    f.unitsHist=(f.unitsHist||[]).filter(x=>x.from!==d);f.unitsHist.push({from:d,units:u});f.unitsHist.sort((a,b)=>a.from.localeCompare(b.from));
+    f.units=f.unitsHist[f.unitsHist.length-1].units;save();toast('Units saved');renderAcc();return}
+  const ru=e.target.closest('[data-rmu]');
+  if(ru){e.preventDefault();const [id,i]=ru.dataset.rmu.split('|');const f=acc(id);f.unitsHist.splice(+i,1);f.units=f.unitsHist.length?f.unitsHist[f.unitsHist.length-1].units:null;save();renderAcc();return}
   const rm=e.target.closest('[data-rm]');
   if(rm){const a=acc(rm.dataset.rm);const kids=fundsOf(a.id);
     if(!confirm(`Delete "${a.name}"${kids.length?' and its '+kids.length+' fund(s)':''} and all its history? (Tip: tick "Closed" instead to keep the history.)`))return;
@@ -592,8 +641,9 @@ $('addAcc').addEventListener('click',()=>{const n=$('newAccName').value.trim();i
   S.accounts.push(a);S.ui.sel.push(a.id);save();$('newAccName').value='';toast('Added '+n);renderAcc()});
 $('addFund').addEventListener('click',()=>{const p=$('newFundParent').value,n=$('newFundName').value.trim();if(!p){alert('Add a platform first');return}if(!n){alert('Enter a fund name');return}
   const u=num($('newFundUnits').value);
-  S.accounts.push({id:uid('f'),name:n,group:acc(p).group,colour:nextColour(),archived:false,parentId:p,code:$('newFundCode').value.trim(),units:isNaN(u)?null:u});
-  save();['newFundName','newFundCode','newFundUnits'].forEach(i=>$(i).value='');toast('Added '+n);renderAcc()});
+  const since=$('newFundSince').value||todayISO();
+  S.accounts.push({id:uid('f'),name:n,group:acc(p).group,colour:nextColour(),archived:false,parentId:p,code:$('newFundCode').value.trim(),units:isNaN(u)?null:u,unitsHist:isNaN(u)?[]:[{from:since,units:u}]});
+  save();['newFundName','newFundCode','newFundUnits','newFundSince'].forEach(i=>$(i).value='');toast('Added '+n);renderAcc()});
 
 /* ================= transfers ================= */
 function accOptions(){return tops().map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('')}
@@ -639,6 +689,7 @@ $('tab-flow').addEventListener('click',e=>{
 /* ================= more ================= */
 function renderMore(){
   const D=Object.keys(S.entries).sort();
+  $('priceInfo').innerHTML=P.updated?`Fund prices last updated ${fmtUpd(P.updated)} · ${Object.keys(P.prices||{}).length} funds in the price list`+(Object.keys(P.errors||{}).length?`<br><span style="color:#e9c46a">Not updated last time: ${Object.keys(P.errors).map(esc).join(', ')}</span>`:''):'No price list found yet (prices.json). See README step 2.';
   $('backupInfo').textContent=`${tops().length} platforms, ${S.accounts.length-tops().length} funds, ${D.length} dated entries, ${S.flows.length} movements.`+(S.ui.lastBackup?` Last backup ${fmtD(S.ui.lastBackup)}.`:' Not backed up yet.');
 }
 async function deliver(name,text,type){
@@ -662,13 +713,13 @@ $('rsFile').addEventListener('change',async e=>{
     const n=Object.keys(d.entries).length;
     if(!confirm(`Restore ${d.accounts.length} accounts and ${n} dated entries? This replaces the data on this device.`))return;
     const ui=Object.assign({},S.ui,d.ui||{});S=Object.assign(blank(),d);S.ui=ui;
-    if(!S.ui.sel||!S.ui.sel.length)S.ui.sel=['G:total','G:pension','G:other'];
+    if(!S.ui.sel||!S.ui.sel.length)S.ui.sel=['G:total','G:pension','G:other'];migrateUnits();
     save();toast('Restored');showTab('dash');
   }catch(err){alert('Could not restore: '+err.message)}finally{e.target.value=''}});
 $('wipe').addEventListener('click',()=>{if(confirm('Delete ALL Wealth Tracker data on this device? Make a backup first if unsure.')&&confirm('Really delete everything?')){S=blank();S.ui={range:'ALL',sel:['G:total','G:pension','G:other'],valMode:'lines',grMode:'pct',rebase:100000};save();toast('Deleted');showTab('dash')}});
 
 /* ================= start ================= */
-render();
+render();loadPrices();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
