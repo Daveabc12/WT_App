@@ -284,7 +284,7 @@ details.funds .entry{grid-template-columns:minmax(0,1fr) 130px}
     <h2>Danger zone</h2>
     <button class="btn danger" id="wipe">Delete all data on this device</button>
   </div>
-  <p class="small muted" style="text-align:center">Wealth Tracker v1.5</p>
+  <p class="small muted" style="text-align:center">Wealth Tracker v1.5.1</p>
 </section>
 </main>
 
@@ -675,9 +675,15 @@ function autoBox(a){
   return h+'</div>'}
 function renderAcc(){
   const T=tops();
-  const bad=S.accounts.filter(f=>f.parentId&&!f.archived).map(f=>[f,fundIssue(f)]).filter(([f,i])=>i&&f.code);
+  const today=todayISO();
+  const bad=S.accounts.filter(f=>f.parentId).map(f=>{let i=fundIssue(f);const v=fundValueOn(f,today);
+      if(f.archived)i='marked as Sold, so it is hidden from Update'+(v==null?'':'');
+      else if(!f.code&&v!=null)i=null;            // hand-entered line that has a value: fine
+      else if(!f.code)i='no code and no value entered. Add its code below, or enter a value on the Update screen';
+      else if(!i&&v==null)i='has code and units but no value worked out (please tell Claude)';
+      return [f,i]}).filter(([f,i])=>i);
   $('accCheck').hidden=!bad.length;
-  $('accCheck').innerHTML=bad.length?`<h2>${bad.length} fund${bad.length>1?'s':''} without an automatic value</h2>`+bad.map(([f,i])=>`<div class="list-item"><span style="flex:1"><b>${esc(f.name)}</b> <span class="muted">(${esc((acc(f.parentId)||{}).name||'')})</span><br><span class="muted">${esc(i)}</span></span></div>`).join(''):'';
+  $('accCheck').innerHTML=bad.length?`<h2>${bad.length} fund${bad.length>1?'s':''} needing attention</h2>`+bad.map(([f,i])=>`<div class="list-item"><span style="flex:1"><b>${esc(f.name)}</b> <span class="muted">(${esc((acc(f.parentId)||{}).name||'')})</span><br><span style="color:#e9c46a">${esc(i)}</span><br><span class="muted">Code: ${f.code?esc(f.code):'none'} · Units: ${(f.unitsHist||[]).length?f.unitsHist.map(x=>(+x.units).toLocaleString('en-GB')+(x.from<'1901'?'':' from '+fmtD(x.from))).join(', '):'none'}</span></span></div>`).join(''):'';
   $('accList').innerHTML=T.length?T.map((a,k)=>{
     let h=`<div class="acc"><div class="row">
       <input type="color" value="${a.colour}" data-f="colour" data-id="${a.id}" aria-label="Colour">
