@@ -284,7 +284,7 @@ details.funds .entry{grid-template-columns:minmax(0,1fr) 130px}
     <h2>Danger zone</h2>
     <button class="btn danger" id="wipe">Delete all data on this device</button>
   </div>
-  <p class="small muted" style="text-align:center">Wealth Tracker v1.5.1</p>
+  <p class="small muted" style="text-align:center">Wealth Tracker v1.5.2</p>
 </section>
 </main>
 
@@ -650,6 +650,11 @@ $('histList').addEventListener('click',e=>{
 $('histMore').addEventListener('click',()=>{histAll=true;renderUpd()});
 
 /* ================= accounts ================= */
+const STOP=new Set('class income inc acc accumulation gbp fund the plc ordinary ucits etf index idx and of for dist distributing shares share units unit gbx pension'.split(' '));
+const toks=n=>new Set(String(n||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').split(' ').filter(t=>t.length>=3&&!/^\d+$/.test(t)&&!STOP.has(t)));
+function nameScore(a,b){const A=toks(a),B=toks(b);if(!A.size||!B.size)return 0;let n=0;for(const t of A)if(B.has(t))n++;return n/Math.min(A.size,B.size)}
+function suggestCode(f){let best=null,bs=0;for(const [k,e] of Object.entries(P.prices||{})){const sc=nameScore(f.name,e.name);if(sc>bs){bs=sc;best=[k,e]}}return bs>=0.5?{code:best[0],name:best[1].name}:null}
+function dupOf(f){return fundsOf(f.parentId).find(x=>x!==f&&x.code&&priceEntry(x.code)&&nameScore(f.name,x.name)>=0.6)||null}
 function fundIssue(f){
   if(!f.code)return 'no code, so its value is entered by hand on the Update screen';
   const e=priceEntry(f.code);
@@ -683,7 +688,11 @@ function renderAcc(){
       else if(!i&&v==null)i='has code and units but no value worked out (please tell Claude)';
       return [f,i]}).filter(([f,i])=>i);
   $('accCheck').hidden=!bad.length;
-  $('accCheck').innerHTML=bad.length?`<h2>${bad.length} fund${bad.length>1?'s':''} needing attention</h2>`+bad.map(([f,i])=>`<div class="list-item"><span style="flex:1"><b>${esc(f.name)}</b> <span class="muted">(${esc((acc(f.parentId)||{}).name||'')})</span><br><span style="color:#e9c46a">${esc(i)}</span><br><span class="muted">Code: ${f.code?esc(f.code):'none'} · Units: ${(f.unitsHist||[]).length?f.unitsHist.map(x=>(+x.units).toLocaleString('en-GB')+(x.from<'1901'?'':' from '+fmtD(x.from))).join(', '):'none'}</span></span></div>`).join(''):'';
+  $('accCheck').innerHTML=bad.length?`<h2>${bad.length} fund${bad.length>1?'s':''} needing attention</h2>`+bad.map(([f,i])=>{const d=!f.code?dupOf(f):null;const sg=!f.code&&!d?suggestCode(f):null;
+    const fix=d?`<br><span class="small">Looks like a duplicate of <b>${esc(d.name)}</b>, which already has a value. <button class="btn sec sm" data-rm="${f.id}">Delete this copy</button></span>`
+      :sg?`<br><span class="small">Price list match: <b>${esc(sg.name)}</b> <button class="btn sm" data-sugg="${f.id}|${esc(sg.code)}">Use ${esc(sg.code)}</button></span>`:'';
+    return `<div class="list-item"><span style="flex:1"><b>${esc(f.name)}</b> <span class="muted">(${esc((acc(f.parentId)||{}).name||'')})</span><br><span style="color:#e9c46a">${esc(i)}</span><br><span class="muted">Code: ${f.code?esc(f.code):'none'} · Units: ${(f.unitsHist||[]).length?f.unitsHist.map(x=>(+x.units).toLocaleString('en-GB')+(x.from<'1901'?'':' from '+fmtD(x.from))).join(', '):'none'}</span>${fix}</span></div>`}).join('')+
+    (bad.some(([f])=>!f.code&&!dupOf(f)&&suggestCode(f))?`<button class="btn" id="useAllSugg" style="margin-top:8px">Use all suggested codes</button>`:''):'';
   $('accList').innerHTML=T.length?T.map((a,k)=>{
     let h=`<div class="acc"><div class="row">
       <input type="color" value="${a.colour}" data-f="colour" data-id="${a.id}" aria-label="Colour">
@@ -721,6 +730,14 @@ $('accList').addEventListener('change',e=>{
   else if(f==='name'){if(!el.value.trim()){el.value=a.name;return}a.name=el.value.trim()}
   else a[f]=el.value.trim();
   save();toast('Saved');if(f==='code')renderAcc();
+});
+$('accCheck').addEventListener('click',e=>{
+  const sg=e.target.closest('[data-sugg]');const all=e.target.closest('#useAllSugg');const rm=e.target.closest('[data-rm]');
+  if(sg){const [id,code]=sg.dataset.sugg.split('|');acc(id).code=code;save();toast('Code set');renderAcc();return}
+  if(all){let n=0;for(const f of S.accounts.filter(a=>a.parentId&&!a.code)){if(dupOf(f))continue;const g=suggestCode(f);if(g){f.code=g.code;n++}}save();toast(n+' codes set');renderAcc();return}
+  if(rm){const f=acc(rm.dataset.rm);if(!confirm(`Delete this copy of "${f.name}"?`))return;
+    S.accounts=S.accounts.filter(x=>x!==f);for(const d in S.entries){delete S.entries[d][f.id];if(!Object.keys(S.entries[d]).length)delete S.entries[d]}
+    S.ui.sel=S.ui.sel.filter(x=>x!==f.id);save();renderAcc()}
 });
 $('accList').addEventListener('click',e=>{
   const mv=e.target.closest('[data-mv]');
@@ -861,14 +878,17 @@ $('impGo').addEventListener('click',()=>{
   const date=$('impBack').checked?'1900-01-01':($('impDate').value||todayISO());const lines=$('impText').value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
   let added=0,upd=0;const skipped=[],noPrice=[];
   for(const l of lines){
-    const c=splitRow(l).map(x=>x.trim());if(c.length<2)continue;
+    let c=splitRow(l).map(x=>x.replace(/[\u200b\u00a0]/g,' ').trim());
+    if(c.length<4){const m=l.replace(/[\u200b\u00a0]/g,' ').match(/^(\S+)\s+(.+?)\s+([\d,]*\.?\d+)\s+([A-Z0-9]{3,12})\s*$/);if(m)c=[m[1],m[2],m[3],m[4]]}
+    if(c.length<2)continue;
     const [plat,nameRaw,unitsRaw='',code='']=c;
     const units=num(unitsRaw);
     if(/^platform$/i.test(plat))continue;
     const p=tops().find(a=>a.name.trim().toLowerCase()===plat.toLowerCase());
     if(!p){skipped.push(plat+' / '+nameRaw);continue}
     const name=cleanName(nameRaw);
-    let f=fundsOf(p.id).find(x=>(code&&normCode(x.code)===normCode(code))||(!code&&x.name===name));
+    let f=fundsOf(p.id).find(x=>code&&x.code&&normCode(x.code)===normCode(code))||fundsOf(p.id).find(x=>x.name===name||cleanName(x.name)===name);
+    if(f&&code&&!f.code)f.code=code;
     if(!f){f={id:uid('f'),name,group:p.group,colour:nextColour(),archived:false,parentId:p.id,code,units:null,unitsHist:[]};S.accounts.push(f);added++}else upd++;
     if(!isNaN(units)){f.unitsHist=(f.unitsHist||[]).filter(x=>x.from!==date);f.unitsHist.push({from:date,units});f.unitsHist.sort((a,b)=>a.from.localeCompare(b.from));f.units=f.unitsHist[f.unitsHist.length-1].units}
     if(code&&!priceEntry(code))noPrice.push(name);
