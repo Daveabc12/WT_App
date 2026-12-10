@@ -20,75 +20,78 @@
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+html,body{margin:0;background:var(--bg);color:var(--text);overflow-x:hidden;font:17px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
 header{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(10px + env(safe-area-inset-top)) 16px 10px;border-bottom:1px solid var(--line);display:flex;align-items:baseline;justify-content:space-between;gap:8px}
-header h1{font-size:18px;margin:0;font-weight:650}
+header h1{font-size:21px;margin:0;font-weight:650}
 header small{color:var(--text-2)}
-main{padding:12px 12px calc(84px + env(safe-area-inset-bottom));max-width:960px;margin:0 auto}
+main{padding:12px 10px calc(96px + env(safe-area-inset-bottom));max-width:960px;margin:0 auto}
 nav{position:fixed;bottom:0;left:0;right:0;z-index:5;background:var(--surface);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom)}
-nav button{flex:1;background:none;border:0;color:var(--text-2);padding:10px 2px 12px;font:inherit;font-size:12px;display:flex;flex-direction:column;align-items:center;gap:3px}
-nav button .ic{font-size:19px;line-height:1}
+nav button{flex:1;background:none;border:0;color:var(--text-2);padding:10px 2px 14px;font:inherit;font-size:14px;display:flex;flex-direction:column;align-items:center;gap:4px;min-height:68px}
+nav button .ic{font-size:27px;line-height:1}
 nav button.on{color:var(--accent)}
 section.tab{display:none}
 section.tab.on{display:block}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:12px;margin-bottom:12px}
-.card h2{font-size:15px;margin:0 0 8px;font-weight:600}
+.card h2{font-size:18px;margin:0 0 8px;font-weight:600}
 .muted{color:var(--text-2)}
-.small{font-size:13px}
+.small{font-size:15px}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .spacer{flex:1}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
-@media (max-width:520px){.stats{grid-template-columns:1fr 1fr}.stats .stat:first-child{grid-column:1/-1}.stats .stat:not(:first-child) .val{font-size:18px}.stats .stat:not(:first-child) .sub{font-size:12px}}
+@media (max-width:520px){.stats{grid-template-columns:1fr 1fr}.stats .stat:first-child{grid-column:1/-1}.stats .stat:not(:first-child) .val{font-size:21px}.stats .stat:not(:first-child) .sub{font-size:14px}}
 .stat{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px}
-.stat .lbl{color:var(--text-2);font-size:13px}
-.stat .val{font-size:22px;font-weight:650;margin:2px 0;font-variant-numeric:tabular-nums}
-.stat .sub{font-size:13px;font-variant-numeric:tabular-nums}
+.stat .lbl{color:var(--text-2);font-size:15px}
+.stat .val{font-size:26px;font-weight:650;margin:2px 0;font-variant-numeric:tabular-nums}
+.stat .sub{font-size:15px;font-variant-numeric:tabular-nums}
 .up{color:var(--good)} .down{color:var(--bad)}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
-.chip{border:1px solid var(--line);background:var(--surface-2);color:var(--text);border-radius:999px;padding:6px 11px;font:inherit;font-size:13px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;user-select:none}
+.chip{border:1px solid var(--line);background:var(--surface-2);color:var(--text);border-radius:999px;padding:8px 13px;font:inherit;font-size:15px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;user-select:none}
 .chip.on{border-color:var(--accent);background:#1d3350}
 .chip .dot{width:10px;height:10px;border-radius:50%;flex:none}
 .chip.off .dot{opacity:.35}
-.chip.sub{font-size:12px;padding:4px 9px}
+.chip.sub{font-size:14px;padding:6px 11px}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
-.seg button{background:var(--surface-2);color:var(--text-2);border:0;padding:6px 11px;font:inherit;font-size:13px}
+.seg button{background:var(--surface-2);color:var(--text-2);border:0;padding:8px 13px;font:inherit;font-size:15px}
 .seg button.on{background:var(--accent);color:#fff}
-.grp-lbl{font-size:12px;color:var(--text-2);margin:8px 0 4px;text-transform:uppercase;letter-spacing:.04em}
-.chartbox{position:relative;height:280px}
+.grp-lbl{font-size:14px;color:var(--text-2);margin:8px 0 4px;text-transform:uppercase;letter-spacing:.04em}
+.chartbox{position:relative;height:320px}
+input[type=file],textarea{max-width:100%}
 @media (min-width:700px){.chartbox{height:340px}}
-table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
 th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
-th:first-child,td:first-child{text-align:left;white-space:normal}
-th{color:var(--text-2);font-weight:500;font-size:12px}
+th:first-child,td:first-child{text-align:left;white-space:normal;overflow-wrap:anywhere}
+th{color:var(--text-2);font-weight:500;font-size:14px}
 tr.fund td:first-child{padding-left:20px;color:var(--text-2)}
 tr.grp td{font-weight:600}
 input,select,textarea{font:inherit;color:var(--text);background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:9px 10px;min-width:0}
 input[type=color]{padding:2px;width:38px;height:36px}
 input:focus,select:focus{outline:2px solid var(--accent);outline-offset:0}
-label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--text-2);flex:1;min-width:130px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:15px;color:var(--text-2);flex:1;min-width:130px}
 .btn{background:var(--accent);color:#fff;border:0;border-radius:10px;padding:10px 16px;font:inherit;font-weight:600;cursor:pointer}
 .btn.sec{background:var(--surface-2);color:var(--text);border:1px solid var(--line)}
 .btn.danger{background:#5a1f22;color:#ffd7d7}
-.btn.sm{padding:6px 10px;font-size:13px;font-weight:500;border-radius:8px}
+.btn.sm{padding:8px 12px;font-size:15px;font-weight:500;border-radius:8px}
 .btn.full{width:100%}
-.entry{display:grid;grid-template-columns:1fr 150px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.entry{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
 .entry:last-child{border-bottom:0}
-.entry .nm{display:flex;align-items:center;gap:8px}
+.entry .nm{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;min-width:0;overflow-wrap:break-word}
+.entry .nm .muted{white-space:nowrap}
 .entry .nm .dot{width:10px;height:10px;border-radius:50%}
 .entry input{text-align:right;width:100%}
-.entry .hint{grid-column:1/-1;font-size:12px;color:var(--text-2);margin-top:-4px}
+.entry .hint{grid-column:1/-1;font-size:14px;color:var(--text-2);margin-top:-4px}
 details.funds{grid-column:1/-1;background:var(--bg);border-radius:8px;padding:4px 10px}
-details.funds summary{font-size:13px;color:var(--text-2);padding:6px 0;cursor:pointer}
-details.funds .entry{grid-template-columns:1fr 130px}
+details.funds summary{font-size:15px;color:var(--text-2);padding:6px 0;cursor:pointer}
+details.funds .entry{grid-template-columns:minmax(0,1fr) 130px}
 .acc{border-bottom:1px solid var(--line);padding:10px 0}
 .acc:last-child{border-bottom:0}
 .acc .row input[type=text]{flex:1;min-width:120px}
 .acc .fundrow{margin:8px 0 0 22px}
-.list-item{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.list-item{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
 .list-item:last-child{border-bottom:0}
-.note{background:#1d2633;border:1px solid #2b3c55;border-radius:10px;padding:10px 12px;font-size:13px;color:#c9d6e8;margin-bottom:12px}
+.list-item{flex-wrap:wrap}.list-item>span{min-width:0;overflow-wrap:anywhere}
+.note{background:#1d2633;border:1px solid #2b3c55;border-radius:10px;padding:10px 12px;font-size:15px;color:#c9d6e8;margin-bottom:12px}
 .empty{text-align:center;padding:30px 10px;color:var(--text-2)}
-.toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:#2b3a2e;color:#d9f5dc;border:1px solid #3d6b45;padding:9px 16px;border-radius:999px;font-size:14px;z-index:20;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast{position:fixed;left:50%;bottom:104px;transform:translateX(-50%);background:#2b3a2e;color:#d9f5dc;border:1px solid #3d6b45;padding:9px 16px;border-radius:999px;font-size:14px;z-index:20;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.show{opacity:1}
 .sr{position:absolute;left:-9999px}
 </style>
@@ -171,6 +174,11 @@ details.funds .entry{grid-template-columns:1fr 130px}
   <div class="note">Platforms are your main lines (counted in totals). Funds are optional sub-lines inside a platform. They have their own charts and aren't added to totals again.</div>
   <div class="card" id="accList"></div>
   <div class="card">
+    <h2>Fund history</h2>
+    <p class="small muted" style="margin-top:0">Fund <b>growth %</b> always comes from the price history, so it works without any purchase dates. For fund <b>£ values</b> going back in time, you can apply each fund's current units to all earlier dates. That shows what today's holding would have been worth, which is fine for comparing funds.</p>
+    <button class="btn sec" id="backAll">Use current units for all history</button>
+  </div>
+  <div class="card">
     <h2>Add platform / account</h2>
     <div class="row">
       <label class="f">Name<input type="text" id="newAccName" placeholder="e.g. Vanguard ISA"></label>
@@ -243,6 +251,7 @@ details.funds .entry{grid-template-columns:1fr 130px}
       <input type="file" id="impFile" accept=".txt,.csv,.tsv,text/plain,text/csv" style="flex:2">
       <label class="f" style="max-width:170px">Units held from<input type="date" id="impDate"></label>
     </div>
+    <label class="small muted row" style="gap:6px;margin-top:8px"><input type="checkbox" id="impBack" checked> Also use these units for all earlier dates (shows each fund's £ history; the dates you bought don't matter)</label>
     <button class="btn" id="impGo" style="margin-top:10px">Import</button>
     <div class="small" id="impOut" style="margin-top:8px"></div>
   </div>
@@ -267,7 +276,7 @@ details.funds .entry{grid-template-columns:1fr 130px}
     <h2>Danger zone</h2>
     <button class="btn danger" id="wipe">Delete all data on this device</button>
   </div>
-  <p class="small muted" style="text-align:center">Wealth Tracker v1.2</p>
+  <p class="small muted" style="text-align:center">Wealth Tracker v1.3</p>
 </section>
 </main>
 
@@ -338,11 +347,15 @@ function nextColour(){const used=new Set(S.accounts.map(a=>a.colour));return PAL
 /* ================= model ================= */
 // Carry-forward value matrix over all entry dates
 function buildModel(){
-  const D=Object.keys(S.entries).sort();
+  const ED=Object.keys(S.entries).sort();const set=new Set(ED);
+  if(ED.length){const first=ED[0],today=todayISO();
+    for(const f of S.accounts){if(!f.parentId||f.archived)continue;const e=priceEntry(f.code);if(!e||!(f.unitsHist||[]).length)continue;
+      for(const d of e._d)if(d>=first&&d<=today)set.add(d)}}
+  const D=[...set].sort();
   const M={};
   for(const a of S.accounts){
     const arr=new Array(D.length);let last=null;
-    for(let i=0;i<D.length;i++){const v=S.entries[D[i]][a.id];
+    for(let i=0;i<D.length;i++){const v=(S.entries[D[i]]||{})[a.id];
       if(v!=null&&!isNaN(v))last=v;else if(a.parentId){const av=autoValue(a,D[i]);if(av)last=av.v}
       arr[i]=last}
     M[a.id]=arr;
@@ -367,7 +380,14 @@ function netFlow(set,d0,d1){
 }
 // series for ids over index range [i0,i1] -> {val[], idx[]} (idx = growth multiplier, 1 at first valid point)
 function series(model,sid,i0,i1){
-  const {D,M}=model;const ids=members(sid);const set=new Set(ids);
+  const {D,M}=model;
+  const fa=acc(sid);const pe=fa&&fa.parentId?priceEntry(fa.code):null;
+  if(pe){ // priced fund: growth = price performance, value = units x price where units are known
+    const val=[],idx=[];let p0=null;
+    for(let i=i0;i<=i1;i++){val.push(M[sid][i]);const p=priceAt(pe,D[i]);
+      if(p&&p0==null)p0=p.p;idx.push(p&&p0?p.p/p0:null)}
+    return {val,idx};
+  }const ids=members(sid);const set=new Set(ids);
   const val=[],idx=[];let prevV=null,prevIdx=null,prevD=null;
   for(let i=i0;i<=i1;i++){
     let V=0,any=false,implicit=0;
@@ -451,7 +471,7 @@ function renderDash(){
     const gr=fi&&li!=null?(li/fi-1)*100:null;
     const gain=periodGain(model,g.id,i0,i1);
     return `<div class="stat"><div class="lbl">${g.name}</div><div class="val">${gbp(V)}</div>
-      <div class="sub"><span class="${cls(day)}">${sgbp(day)} (${pct(dayPct)})</span> <span class="muted">last update</span></div>
+      <div class="sub"><span class="${cls(day)}">${sgbp(day)} (${pct(dayPct)})</span> <span class="muted">latest day</span></div>
       <div class="sub"><span class="${cls(gr)}">${sgbp(gain)} (${pct(gr)})</span> <span class="muted">this period</span></div></div>`;
   }).join('');
 
@@ -465,17 +485,22 @@ function renderDash(){
   renderSummary(model,i0,i1);
 }
 function periodGain(model,sid,i0,i1){
+  const fa=acc(sid);if(fa&&fa.parentId&&priceEntry(fa.code)){const {D}=model;const pe=priceEntry(fa.code);
+    // gain from price moves on the units held each day (buying/selling units is not counted as gain)
+    let g=0,any=false;for(let i=i0+1;i<=i1;i++){const u=unitsOn(fa,D[i]);const a=priceAt(pe,D[i-1]),b=priceAt(pe,D[i]);if(u!=null&&a&&b){g+=u*(b.p-a.p);any=true}}
+    return any?g:null}
   const s=series(model,sid,i0,i1);const k=s.val.findIndex(v=>v!=null);if(k<0)return null;
   const {D,M}=model;const ids=members(sid);
   let implicit=0;for(const id of ids){for(let i=i0+k+1;i<=i1;i++){if(M[id][i]!=null&&M[id][i-1]==null)implicit+=M[id][i]}}
   return s.val[s.val.length-1]-s.val[k]-netFlow(new Set(ids),D[i0+k],D[i1])-implicit;
 }
 function baseOpts(yfmt,tipfmt){
+  if(window.Chart){Chart.defaults.font.size=13}
   const grid='#2a2e36',tick='#9c9c9c';
   return {responsive:true,maintainAspectRatio:false,animation:false,parsing:false,normalized:true,
     interaction:{mode:'index',intersect:false},
     plugins:{legend:{display:false},
-      tooltip:{backgroundColor:'#1b1e23',borderColor:'#2f343d',borderWidth:1,titleColor:'#efefef',bodyColor:'#efefef',padding:10,
+      tooltip:{backgroundColor:'#1b1e23',borderColor:'#2f343d',borderWidth:1,titleColor:'#efefef',bodyColor:'#efefef',padding:10,bodyFont:{size:14},titleFont:{size:14},
         itemSort:(a,b)=>b.parsed.y-a.parsed.y,
         callbacks:{title:it=>it.length?fmtD(fromTs(it[0].parsed.x)):'',label:c=>' '+c.dataset.label+': '+tipfmt(c.parsed.y)}}},
     scales:{x:{type:'linear',grid:{color:grid},border:{display:false},ticks:{color:tick,maxRotation:0,autoSkipPadding:18,callback:v=>fmtD(fromTs(v))}},
@@ -647,6 +672,11 @@ $('accList').addEventListener('click',e=>{
     S.flows=S.flows.filter(f=>!ids.has(f.from)&&!ids.has(f.to));S.ui.sel=S.ui.sel.filter(x=>!ids.has(x));
     save();renderAcc()}
 });
+$('backAll').addEventListener('click',()=>{
+  const fs=S.accounts.filter(a=>a.parentId&&(a.unitsHist||[]).length);if(!fs.length){alert('No funds with units yet.');return}
+  if(!confirm(`Apply the earliest units of ${fs.length} funds to all dates before them?`))return;
+  for(const f of fs){f.unitsHist.sort((a,b)=>a.from.localeCompare(b.from));f.unitsHist[0].from='1900-01-01'}
+  save();toast('Done');renderAcc()});
 $('addAcc').addEventListener('click',()=>{const n=$('newAccName').value.trim();if(!n){alert('Enter a name');return}
   const a={id:uid('a'),name:n,group:$('newAccGroup').value,colour:nextColour(),archived:false,parentId:null,code:'',units:null};
   S.accounts.push(a);S.ui.sel.push(a.id);save();$('newAccName').value='';toast('Added '+n);renderAcc()});
@@ -735,7 +765,7 @@ function splitRow(l){
   const out=[];let cur='',q=false;for(const ch of l){if(ch==='"')q=!q;else if(ch===','&&!q){out.push(cur);cur=''}else cur+=ch}out.push(cur);return out}
 const cleanName=n=>n.replace(/\s*\*\d+\s*$/,'').replace(/\s*\((?:LSE|FUND):[^)]*\)\s*$/i,'').trim();
 $('impGo').addEventListener('click',()=>{
-  const date=$('impDate').value||todayISO();const lines=$('impText').value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+  const date=$('impBack').checked?'1900-01-01':($('impDate').value||todayISO());const lines=$('impText').value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
   let added=0,upd=0;const skipped=[],noPrice=[];
   for(const l of lines){
     const c=splitRow(l).map(x=>x.trim());if(c.length<2)continue;
