@@ -282,6 +282,7 @@ details.funds .entry{grid-template-columns:minmax(0,1fr) 130px}
       <button class="btn sec" id="csvSave">Export CSV (for Excel)</button>
       <button class="btn sec" id="sippSave">SIPP Tracker export</button>
     </div>
+    <label class="small muted row" style="gap:6px;margin-top:8px"><input type="checkbox" id="sippAdj"> SIPP Tracker export adjusted for transfers (smooth growth lines, not real £. Use it in a separate copy of the workbook)</label>
   </div>
   <div class="card">
     <h2>Restore</h2>
@@ -296,7 +297,7 @@ details.funds .entry{grid-template-columns:minmax(0,1fr) 130px}
     <h2>Danger zone</h2>
     <button class="btn danger" id="wipe">Delete all data on this device</button>
   </div>
-  <p class="small muted" style="text-align:center">Wealth Tracker v1.6.1</p>
+  <p class="small muted" style="text-align:center">Wealth Tracker v1.6.2</p>
 </section>
 </main>
 
@@ -892,10 +893,16 @@ $('sippSave').addEventListener('click',()=>{
   const lines=[];
   lines.push(['Date',...cols.map(([d])=>ukd(d))].join(','));
   lines.push(['Date',...cols.map(([d])=>ukd(d))].join(','));
-  for(const n of SIPP_ROWS){const a=rowFor(n);lines.push([`"${n}"`,...cols.map(([d,i])=>a&&M[a.id][i]!=null?(Math.round(M[a.id][i]*100)/100):'')].join(','))}
+  const adj=$('sippAdj').checked;
+  for(const n of SIPP_ROWS){const a=rowFor(n);
+    let vals=cols.map(([d,i])=>a&&M[a.id][i]!=null?M[a.id][i]:null);
+    if(adj&&a){ // value as if no money had moved in or out: first value x growth since then
+      const s=series(model,a.id,0,D.length-1);let base=null,ib=null;
+      vals=cols.map(([d,i])=>{const v=s.val[i],g=s.idx[i];if(v==null||g==null)return null;if(base==null){base=v;ib=g}return base*g/ib})}
+    lines.push([`"${n}"`,...vals.map(v=>v==null?'':Math.round(v*100)/100)].join(','))}
   const missing=SIPP_ROWS.filter(n=>!rowFor(n));
   if(missing.length&&!confirm('No platform named '+missing.join(', ')+' in the app, so those rows will be blank. Carry on?'))return;
-  deliver(`SIPP-Tracker-export-${todayISO()}.csv`,lines.join('\r\n')+'\r\n','text/csv');
+  deliver(`SIPP-Tracker-export-${todayISO()}${adj?'-adjusted':''}.csv`,lines.join('\r\n')+'\r\n','text/csv');
 });
 $('rsFile').addEventListener('change',async e=>{
   const f=e.target.files[0];if(!f)return;
