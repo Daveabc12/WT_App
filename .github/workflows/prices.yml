@@ -1,11 +1,14 @@
 name: Update fund prices
 on:
   schedule:
-    - cron: '17 7 * * 1-6'    # ~07:17 UK: picks up fund (OEIC) prices published overnight
-    - cron: '47 17 * * 1-5'   # ~17:47 UK: after the London close for ETFs and shares
-  workflow_dispatch:          # "Run workflow" button for a manual update
+    - cron: '23 7-21 * * 1-5'   # every hour, about 07:23-21:23 UTC, Monday-Friday
+    - cron: '23 8 * * 6'        # Saturday morning, for fund prices published late on Friday
+  workflow_dispatch:            # "Run workflow" button for a manual update
 permissions:
   contents: write
+concurrency:
+  group: prices
+  cancel-in-progress: false
 jobs:
   prices:
     runs-on: ubuntu-latest
@@ -21,4 +24,5 @@ jobs:
           git config user.email "price-bot@users.noreply.github.com"
           git add prices.json
           git diff --cached --quiet || git commit -m "Update prices"
+          git pull --rebase --autostash || true
           git push
