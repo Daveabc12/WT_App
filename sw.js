@@ -1,6 +1,6 @@
 // Wealth Tracker service worker: caches the app so it opens offline.
 // Your data is NOT here - it lives in this device's local storage.
-const CACHE='wt-v8';
+const CACHE='wt-v9';
 const ASSETS=['./','index.html','manifest.json','icon-192.png','icon-512.png',
   'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).catch(()=>{}).then(()=>self.skipWaiting()))});

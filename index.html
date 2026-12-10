@@ -146,8 +146,10 @@ details.funds .entry{grid-template-columns:minmax(0,1fr) 130px}
     </div>
 
     <div class="card">
-      <h2>Period summary</h2>
+      <div class="row"><h2>Summary</h2><span class="spacer"></span>
+        <div class="seg" id="sumMode"><button data-v="period">This period</button><button data-v="cost">Since bought</button></div></div>
       <div style="overflow-x:auto"><table id="sumTable"></table></div>
+      <p class="small muted" id="costNote" hidden style="margin:6px 0 0">Gain against what you paid (book cost), from your last HL/AJB import. Lines without a cost are left blank. Cash counts at face value.</p>
     </div>
   </div>
 </section>
@@ -252,6 +254,15 @@ details.funds .entry{grid-template-columns:minmax(0,1fr) 130px}
     <p class="small muted" style="margin:0" id="priceInfo"></p>
   </div>
   <div class="card">
+    <h2>Import HL / AJB download</h2>
+    <p class="small muted" style="margin-top:0">Pick the CSV downloaded from HL (portfolio) or AJ Bell (portfolio). It updates units, book cost and cash for that platform, adds any new holdings, and lists anything that has gone.</p>
+    <div class="row">
+      <label class="f">Platform<select id="pcPlat"></select></label>
+      <input type="file" id="pcFile" accept=".csv,text/csv,text/plain" style="flex:2">
+    </div>
+    <div class="small" id="pcOut" style="margin-top:8px"></div>
+  </div>
+  <div class="card">
     <h2>Import holdings</h2>
     <p class="small muted" style="margin-top:0">Paste a table (e.g. copied from Excel) with columns <b>Platform · Name · Units · Code</b>, or pick a .txt/.csv file. Platforms are matched by name. A fund already there (same code) just gets its units updated from the date below.</p>
     <textarea id="impText" rows="6" style="width:100%;font-size:13px" placeholder="HL&#9;Lloyds Banking Group plc&#9;18,593&#9;LLOY"></textarea>
@@ -284,7 +295,7 @@ details.funds .entry{grid-template-columns:minmax(0,1fr) 130px}
     <h2>Danger zone</h2>
     <button class="btn danger" id="wipe">Delete all data on this device</button>
   </div>
-  <p class="small muted" style="text-align:center">Wealth Tracker v1.5.2</p>
+  <p class="small muted" style="text-align:center">Wealth Tracker v1.6</p>
 </section>
 </main>
 
@@ -553,8 +564,23 @@ function drawCharts(model,i0,i1){
   go.scales.y.grid.color=c=>c.tick&&c.tick.value===(gbpMode?R:0)?'#6b7280':'#2a2e36';
   chG=new Chart($('cGr'),{type:'line',data:{datasets:gds},options:go});
 }
+function costOf(id,M,i){ // book cost of a fund or platform; null if unknown
+  const a=acc(id);if(!a)return null;
+  if(a.parentId){if(a.cost!=null)return a.cost;if(/^cash$/i.test(a.name)){const v=M[id][i];return v}return null}
+  let c=0,any=false;for(const f of fundsOf(id)){const x=costOf(f.id,M,i);if(x!=null){c+=x;any=true}}return any?c:null}
 function renderSummary(model,i0,i1){
-  const {D}=model;
+  const {D,M}=model;
+  document.querySelectorAll('#sumMode button').forEach(b=>b.classList.toggle('on',b.dataset.v===(S.ui.sumMode||'period')));
+  $('costNote').hidden=S.ui.sumMode!=='cost';
+  if(S.ui.sumMode==='cost'){
+    const row=(id,cl)=>{const inf=seriesInfo(id);const V=M[id][i1];const C=costOf(id,M,i1);
+      // platforms: compare only the part covered by funds with a cost
+      let Vc=V;if(!acc(id).parentId){let v=0,any=false;for(const f of fundsOf(id)){if(costOf(f.id,M,i1)!=null&&M[f.id][i1]!=null){v+=M[f.id][i1];any=true}}Vc=any?v:null}
+      const g=C!=null&&Vc!=null?Vc-C:null,gp=g!=null&&C>0?g/C*100:null;
+      return `<tr class="${cl}"><td><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${inf.colour};margin-right:6px"></span>${esc(inf.name)}</td><td>${gbp(V)}</td><td>${gbp(C)}</td><td class="${cls(g)}">${sgbp(g)}</td><td class="${cls(gp)}">${pct(gp)}</td></tr>`};
+    let h=`<tr><th>At ${fmtD(D[i1])}</th><th>Value</th><th>Cost</th><th>Gain</th><th>%</th></tr>`;
+    for(const a of tops()){if(!fundsOf(a.id).length)continue;h+=row(a.id,'grp');for(const f of fundsOf(a.id))h+=row(f.id,'fund')}
+    $('sumTable').innerHTML=h;return}
   const row=(id,cl)=>{const inf=seriesInfo(id);const s=series(model,id,i0,i1);const V=s.val[s.val.length-1];
     const fi=s.idx.find(x=>x!=null),li=s.idx[s.idx.length-1];const gr=fi&&li!=null?(li/fi-1)*100:null;const g=periodGain(model,id,i0,i1);
     return `<tr class="${cl}"><td><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${inf.colour};margin-right:6px"></span>${esc(inf.name)}</td><td>${gbp(V)}</td><td class="${cls(g)}">${sgbp(g)}</td><td class="${cls(gr)}">${pct(gr)}</td></tr>`};
@@ -563,6 +589,7 @@ function renderSummary(model,i0,i1){
   for(const g of GROUPS)h+=row(g.id,'grp');
   $('sumTable').innerHTML=h;
 }
+$('sumMode').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.ui.sumMode=b.dataset.v;save();renderDash()});
 $('rangeChips').addEventListener('click',e=>{const b=e.target.closest('[data-r]');if(!b)return;S.ui.range=b.dataset.r;save();renderDash()});
 $('rFrom').addEventListener('change',e=>{S.ui.from=e.target.value;save();renderDash()});
 $('rTo').addEventListener('change',e=>{S.ui.to=e.target.value;save();renderDash()});
@@ -668,7 +695,7 @@ function priceStatus(f){
   const e=priceEntry(f.code);
   if(!e)return `<div class="small" style="margin-top:4px;color:#e9c46a">No price for “${esc(f.code)}” yet. Add it to watchlist.txt on GitHub (see README).</div>`;
   const av=autoValue(f,todayISO());
-  return `<div class="small" style="margin-top:4px"><span class="up">✓</span> <span class="muted">${esc(e.name)} · £${e.last.p.toFixed(4)} on ${fmtD(e.last.d)}</span>${av?` · <b>${gbp(av.v)}</b>`:' · <span style="color:#e9c46a">set units below for auto value</span>'}
+  return `<div class="small" style="margin-top:4px"><span class="up">✓</span> <span class="muted">${esc(e.name)} · £${e.last.p.toFixed(4)} on ${fmtD(e.last.d)}</span>${av?` · <b>${gbp(av.v)}</b>`+(f.cost!=null?` <span class="muted">(cost ${gbp(f.cost)}, <span class="${cls(av.v-f.cost)}">${pct((av.v-f.cost)/f.cost*100,1)}</span>)</span>`:''):' · <span style="color:#e9c46a">set units below for auto value</span>'}
     <button class="btn sec sm" data-uval="${f.id}" style="margin-left:4px">Units from £ value</button></div>`}
 function autoBox(a){
   const today=todayISO();const fs=fundsOf(a.id);let t=0;for(const f of fs){const v=fundValueOn(f,today);if(v!=null)t+=v}
@@ -686,6 +713,7 @@ function renderAcc(){
       else if(!f.code&&v!=null)i=null;            // hand-entered line that has a value: fine
       else if(!f.code)i='no code and no value entered. Add its code below, or enter a value on the Update screen';
       else if(!i&&v==null)i='has code and units but no value worked out (please tell Claude)';
+      if(i&&f.code&&!priceEntry(f.code)&&v!=null)i=null;   // not on the price feed but has a hand-entered value: fine
       return [f,i]}).filter(([f,i])=>i);
   $('accCheck').hidden=!bad.length;
   $('accCheck').innerHTML=bad.length?`<h2>${bad.length} fund${bad.length>1?'s':''} needing attention</h2>`+bad.map(([f,i])=>{const d=!f.code?dupOf(f):null;const sg=!f.code&&!d?suggestCode(f):null;
@@ -830,6 +858,7 @@ $('tab-flow').addEventListener('click',e=>{
 
 /* ================= more ================= */
 function renderMore(){
+  const keep=$('pcPlat').value;$('pcPlat').innerHTML=tops().map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('');if(keep)$('pcPlat').value=keep;
   document.querySelectorAll('#tsize button').forEach(b=>b.classList.toggle('on',+b.dataset.v===(S.ui.textScale||1)));
   const dm=screen.width<700&&window.innerWidth>screen.width*1.3;
   $('scrInfo').innerHTML=`Page width ${window.innerWidth}px on a ${screen.width}px-wide screen.`+(dm?' <b style="color:#e9c46a">Chrome is showing the desktop version of this page, which makes everything tiny. In Chrome, tap ⋮ and untick “Desktop site”.</b>':'');
@@ -867,6 +896,72 @@ function applyScale(){if((S.ui.textScale||1)>1.15)S.ui.textScale=1.15;const k=S.
   document.querySelector('main').style.zoom=document.querySelector('header').style.zoom=String(k*f);
   $('nav').style.zoom=$('toast').style.zoom=String(f)}
 $('tsize').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.ui.textScale=+b.dataset.v;save();applyScale();renderMore();if(chV)renderDash()});
+/* ---------- HL / AJB CSV import ---------- */
+function parseCSV(t){const rows=[];let r=[],f='',q=false;t=t.replace(/^\ufeff/,'');
+  for(let i=0;i<t.length;i++){const c=t[i];
+    if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+    else if(c==='"')q=true;else if(c===','){r.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;r.push(f);rows.push(r);r=[];f=''}else f+=c}
+  if(f!==''||r.length){r.push(f);rows.push(r)}return rows.map(x=>x.map(y=>y.trim()))}
+function parsePlatformCSV(text){
+  const R=parseCSV(text);let hi=-1,fmt=null;
+  for(let i=0;i<R.length;i++){const h=R[i].map(x=>x.toLowerCase());
+    if(h[0]==='stock'&&h.includes('units held')){hi=i;fmt='HL';break}
+    if(h[0]==='investment'&&h.includes('quantity')){hi=i;fmt='AJB';break}}
+  if(hi<0)return null;
+  const H=R[hi].map(x=>x.toLowerCase());const col=(...names)=>H.findIndex(h=>names.some(n=>h.startsWith(n)));
+  const cN=0,cU=col('units held','quantity'),cV=col('value'),cC=col('cost'),cK=col('code','ticker'),cD=col('date');
+  const out={fmt,rows:[],cash:null,date:null};
+  if(fmt==='HL'){for(const r of R.slice(0,hi)){if(/^total cash/i.test(r[0]))out.cash=num(r[1]);
+      const m=/^spreadsheet created at/i.test(r[0])&&String(r[1]).match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);if(m)out.date=`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`}}
+  for(const r of R.slice(hi+1)){
+    const name=r[cN];if(!name||/^totals?$/i.test(name)||r.length<4)continue;
+    if(/^cash/i.test(name)){out.cash=num(r[cV]);continue}
+    const u=num(r[cU]);if(isNaN(u))continue;
+    let code=cK>=0?r[cK]:'';if(!code){const m=name.match(/\((?:LSE|FUND):([^)]+)\)/i);if(m)code=m[1]}
+    out.rows.push({name:cleanName(name.replace(/\s*\*\d+\s*$/,'')),units:u,value:num(r[cV]),cost:num(r[cC]),code:(code||'').trim()});
+    if(!out.date&&cD>=0){const m=String(r[cD]).match(/(\d{1,2})-(\w{3})-(\d{2,4})/);if(m){const mo='janfebmaraprmayjunjulaugsepoctnovdec'.indexOf(m[2].toLowerCase())/3+1;if(mo>0)out.date=`${m[3].length==2?'20'+m[3]:m[3]}-${String(mo).padStart(2,'0')}-${m[1].padStart(2,'0')}`}}
+  }
+  if(!out.date)out.date=todayISO();
+  return out;
+}
+function sameHolding(f,row){
+  if(row.code&&f.code){if(normCode(f.code)===normCode(row.code))return true;const a=priceEntry(f.code),b=priceEntry(row.code);if(a&&b&&a===b)return true}
+  return cleanName(f.name)===row.name||nameScore(f.name,row.name)>=0.8}
+$('pcFile').addEventListener('change',async e=>{
+  const file=e.target.files[0];e.target.value='';if(!file)return;
+  const d=parsePlatformCSV(await file.text());
+  if(!d){alert('This does not look like an HL or AJ Bell portfolio download.');return}
+  const p=acc($('pcPlat').value);if(!p){alert('Pick the platform first.');return}
+  if((d.fmt==='HL'&&!/hl|hargreaves/i.test(p.name))||(d.fmt==='AJB'&&!/ajb|aj bell|ajbell/i.test(p.name))){
+    if(!confirm(`This looks like a ${d.fmt} file but you picked "${p.name}". Import into ${p.name} anyway?`))return}
+  const date=d.date;let added=0,upd=0;const priced=[],manual=[],diffs=[];
+  const fs=fundsOf(p.id);const seen=new Set();
+  for(const r of d.rows){
+    let f=fs.find(x=>!seen.has(x.id)&&sameHolding(x,r));
+    if(!f){f={id:uid('f'),name:r.name,group:p.group,colour:nextColour(),archived:false,parentId:p.id,code:r.code,units:null,unitsHist:[]};S.accounts.push(f);added++}else upd++;
+    seen.add(f.id);
+    if(!f.code&&r.code)f.code=r.code;
+    f.archived=false;
+    const hist=f.unitsHist||(f.unitsHist=[]);const cur=unitsOn(f,date);
+    if(!hist.length)hist.push({from:'1900-01-01',units:r.units});
+    else if(cur==null||Math.abs(cur-r.units)>1e-6){f.unitsHist=hist.filter(x=>x.from!==date);f.unitsHist.push({from:date,units:r.units});f.unitsHist.sort((a,b)=>a.from.localeCompare(b.from))}
+    f.units=f.unitsHist[f.unitsHist.length-1].units;
+    if(!isNaN(r.cost))f.cost=r.cost;
+    const av=autoValue(f,date);
+    if(av){priced.push(f);if(!isNaN(r.value)&&Math.abs(av.v-r.value)>Math.max(5,r.value*0.005))diffs.push(`${esc(f.name)}: app ${gbp(av.v)} vs ${d.fmt} ${gbp(r.value)}`)}
+    else if(!isNaN(r.value)){S.entries[date]=S.entries[date]||{};S.entries[date][f.id]=r.value;manual.push(f.name)}
+  }
+  if(d.cash!=null&&!isNaN(d.cash)){let c=fs.find(f=>/^cash$/i.test(f.name));
+    if(!c){c={id:uid('f'),name:'Cash',group:p.group,colour:nextColour(),archived:false,parentId:p.id,code:'',units:null,unitsHist:[],cost:null};S.accounts.push(c)}
+    S.entries[date]=S.entries[date]||{};S.entries[date][c.id]=d.cash;seen.add(c.id)}
+  const gone=fs.filter(f=>!seen.has(f.id)&&!f.archived&&!/^cash$/i.test(f.name));
+  save();
+  $('pcOut').innerHTML=`<span class="up">✓</span> ${d.fmt} file dated ${fmtD(date)}: ${upd} holdings updated, ${added} added`+(d.cash!=null?`, cash ${gbp(d.cash)}`:'')+'.'+
+    (manual.length?`<br><span class="muted">Value taken from the file (no price feed): ${manual.map(esc).join('; ')}</span>`:'')+
+    (diffs.length?`<br><span class="muted">Differences over 0.5% (usually price timing or ${d.fmt}'s bid price): ${diffs.join('; ')}</span>`:'<br><span class="muted">All priced holdings agree with the file to within 0.5%.</span>')+
+    (gone.length?`<br><span style="color:#e9c46a">In the app but not in this file (sold?): ${gone.map(f=>esc(f.name)).join('; ')}. Tick "Sold" on the Accounts tab and set their units to 0 if so.</span>`:'')+
+    (!p.autoFrom?`<br><span class="muted">Tip: tick "Work out the total from its funds" for ${esc(p.name)} on the Accounts tab.</span>`:'');
+});
 /* ---------- import holdings ---------- */
 $('impFile').addEventListener('change',async e=>{const f=e.target.files[0];if(f)$('impText').value=await f.text();e.target.value=''});
 function splitRow(l){
