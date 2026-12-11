@@ -1,0 +1,11 @@
+json
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "site.retirecalc.app",
+    "sha256_cert_fingerprints": [
+      "9D:5B:D3:15:E2:8A:31:C7:4A:36:E3:A1:F4:52:88:17:04:77:EF:14:DF:83:BE:1A:DA:D2:D5:37:BB:DF:48:E7"
+    ]
+  }
+}]
