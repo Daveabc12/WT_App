@@ -107,12 +107,23 @@ details.funds .entry{grid-template-columns:minmax(0,1fr) 130px}
 <main>
 <!-- DASHBOARD -->
 <section class="tab on" id="tab-dash">
-  <div id="dashEmpty" class="empty" hidden>
-    <p>No data yet.</p>
-    <p class="small">Add your accounts in <b>Accounts</b>, then enter today's values in <b>Update</b>.<br>
-    Or restore a backup file in <b>More</b>.</p>
+  <div id="dashEmpty" hidden>
+    <div class="note">No data on this device. If you've used Wealth Tracker before and your data was wiped (for example by clearing Chrome's data), restore it below. Otherwise start by adding your accounts on the <b>Accounts</b> tab.</div>
+    <div class="card">
+    <h2>Rebuild from files</h2>
+    <p class="small muted" style="margin-top:0">Lost your data (e.g. Chrome's data was cleared)? Pick any of these, one at a time or together, then press Rebuild:<br>
+    • your latest <b>Wealth Tracker backup</b> (.json), the best option because it has everything<br>
+    • your <b>SIPP Tracker.xlsm</b> (or a "SIPP Tracker export" CSV) for platform history<br>
+    • your latest <b>HL</b> and <b>AJ Bell</b> portfolio downloads (.csv) for holdings, costs and cash</p>
+    <input type="file" class="rbFile" multiple accept=".json,.csv,.xlsm,.xlsx,application/json,text/csv">
+    <div class="rbList" style="margin-top:6px"></div>
+    <div class="row" style="margin-top:8px"><button class="btn rbGo" disabled>Rebuild</button><button class="btn sec sm rbClear">Clear list</button></div>
+    <div class="small rbOut" style="margin-top:8px"></div>
+  </div>
   </div>
   <div id="dashBody">
+    <div class="note" id="bkNag" hidden></div>
+    <div class="row small" style="margin:-4px 0 8px;justify-content:flex-end;gap:8px"><span class="muted" id="prState"></span><button class="btn sec sm prRefresh">↻ Refresh prices</button></div>
     <div class="stats" id="stats"></div>
 
     <div class="card">
@@ -252,6 +263,14 @@ details.funds .entry{grid-template-columns:minmax(0,1fr) 130px}
   <div class="card">
     <h2>Fund prices</h2>
     <p class="small muted" style="margin:0" id="priceInfo"></p>
+    <div class="row" style="margin-top:8px"><button class="btn sm prRefresh">↻ Refresh prices now</button></div>
+    <details style="margin-top:10px"><summary class="small">Refresh settings (GitHub access key)</summary>
+      <p class="small muted">The Refresh button asks GitHub to run the price update straight away. It needs a GitHub access key that can only run that job (see the README for how to make one). The key is stored on this phone only, and is not put in backups.</p>
+      <label class="f">Access key<input type="password" id="ghTok" placeholder="github_pat_…" autocomplete="off"></label>
+      <div class="small muted" id="ghRepo" style="margin-top:4px"></div>
+      <label class="small muted row" style="gap:6px;margin-top:8px"><input type="checkbox" id="ghAuto"> Refresh automatically when I open the app and prices are over an hour old</label>
+      <div class="row" style="margin-top:8px"><button class="btn sm" id="ghSave">Save key</button><button class="btn sec sm" id="ghClear">Remove key</button></div>
+    </details>
   </div>
   <div class="card">
     <h2>Import HL / AJB download</h2>
@@ -284,6 +303,17 @@ details.funds .entry{grid-template-columns:minmax(0,1fr) 130px}
     </div>
     <label class="small muted row" style="gap:6px;margin-top:8px"><input type="checkbox" id="sippAdj"> SIPP Tracker export adjusted for transfers (smooth growth lines, not real £. Use it in a separate copy of the workbook)</label>
   </div>
+<div class="card">
+    <h2>Rebuild from files</h2>
+    <p class="small muted" style="margin-top:0">Lost your data (e.g. Chrome's data was cleared)? Pick any of these, one at a time or together, then press Rebuild:<br>
+    • your latest <b>Wealth Tracker backup</b> (.json), the best option because it has everything<br>
+    • your <b>SIPP Tracker.xlsm</b> (or a "SIPP Tracker export" CSV) for platform history<br>
+    • your latest <b>HL</b> and <b>AJ Bell</b> portfolio downloads (.csv) for holdings, costs and cash</p>
+    <input type="file" class="rbFile" multiple accept=".json,.csv,.xlsm,.xlsx,application/json,text/csv">
+    <div class="rbList" style="margin-top:6px"></div>
+    <div class="row" style="margin-top:8px"><button class="btn rbGo" disabled>Rebuild</button><button class="btn sec sm rbClear">Clear list</button></div>
+    <div class="small rbOut" style="margin-top:8px"></div>
+  </div>
   <div class="card">
     <h2>Restore</h2>
     <p class="small muted" style="margin-top:0">Load a Wealth Tracker backup (.json). This <b>replaces</b> everything currently on this device.</p>
@@ -297,7 +327,7 @@ details.funds .entry{grid-template-columns:minmax(0,1fr) 130px}
     <h2>Danger zone</h2>
     <button class="btn danger" id="wipe">Delete all data on this device</button>
   </div>
-  <p class="small muted" style="text-align:center">Wealth Tracker v1.6.3</p>
+  <p class="small muted" style="text-align:center">Wealth Tracker v1.8</p>
 </section>
 </main>
 
@@ -471,7 +501,11 @@ function renderDash(){
   const model=buildModel();const {D}=model;
   const empty=!D.length||!tops().length;
   $('dashEmpty').hidden=!empty;$('dashBody').hidden=empty;
-  if(empty)return;
+  if(empty){renderRb();return}
+  // backup reminder
+  const lb=S.ui.lastBackup,age=lb?Math.round((ts(todayISO())-ts(lb))/86400000):null;
+  $('bkNag').hidden=age!=null&&age<7;
+  $('bkNag').innerHTML=`💾 ${lb?`Last backup ${age} days ago.`:'No backup saved yet.'} Your figures live only on this phone, so keep a backup in OneDrive. <button class="btn sm" id="bkNow">Back up now</button>`;
   const [i0,i1]=rangeIdx(D);
 
   // range chips
@@ -859,7 +893,8 @@ $('tab-flow').addEventListener('click',e=>{
 });
 
 /* ================= more ================= */
-function renderMore(){
+function renderMore(){renderRb();
+  {const c=ghCfg();$('ghRepo').textContent=(c.token?'Key saved ✓ · ':'No key saved · ')+(c.owner?`repository ${c.owner}/${c.repo}`:'');$('ghAuto').checked=c.auto!==false}
   const keep=$('pcPlat').value;$('pcPlat').innerHTML=tops().map(a=>`<option value="${a.id}">${esc(a.name)}</option>`).join('');if(keep)$('pcPlat').value=keep;
   document.querySelectorAll('#tsize button').forEach(b=>b.classList.toggle('on',+b.dataset.v===(S.ui.textScale||1)));
   const dm=screen.width<700&&window.innerWidth>screen.width*1.3;
@@ -873,9 +908,10 @@ async function deliver(name,text,type){
   if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:name});return true}catch(e){if(e.name==='AbortError')return false}}
   const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);return true;
 }
+document.addEventListener('click',e=>{if(e.target.id==='bkNow')$('bkSave').click()});
 $('bkSave').addEventListener('click',async()=>{
   const out=Object.assign({},S,{exported:todayISO()});
-  if(await deliver(`wealth-tracker-backup-${todayISO()}.json`,JSON.stringify(out),'application/json')){S.ui.lastBackup=todayISO();save();renderMore()}});
+  if(await deliver(`wealth-tracker-backup-${todayISO()}.json`,JSON.stringify(out),'application/json')){S.ui.lastBackup=todayISO();save();if(curTab==='more')renderMore();else render()}});
 $('csvSave').addEventListener('click',()=>{
   const D=Object.keys(S.entries).sort();const A=S.accounts;
   const q=s=>'"'+String(s).replace(/"/g,'""')+'"';
@@ -914,6 +950,41 @@ $('rsFile').addEventListener('change',async e=>{
     if(!S.ui.sel||!S.ui.sel.length)S.ui.sel=['G:total','G:pension','G:other'];migrateUnits();
     save();toast('Restored');showTab('dash');
   }catch(err){alert('Could not restore: '+err.message)}finally{e.target.value=''}});
+/* ---------- price refresh via GitHub ---------- */
+const GHKEY='wealthTracker.gh';
+function ghCfg(){let c={};try{c=JSON.parse(localStorage.getItem(GHKEY))||{}}catch(e){}
+  if(!c.owner){const h=location.hostname.match(/^([^.]+)\.github\.io$/i);const seg=location.pathname.split('/').filter(Boolean)[0];if(h){c.owner=h[1];c.repo=seg&&!/\.html$/i.test(seg)?seg:h[1]+'.github.io'}}
+  if(c.auto==null)c.auto=true;return c}
+function ghSaveCfg(c){try{localStorage.setItem(GHKEY,JSON.stringify(c))}catch(e){}}
+let prBusy=false;
+function prStatus(t){document.querySelectorAll('#prState').forEach(el=>el.textContent=t||'')}
+async function refreshPrices(manual){
+  const c=ghCfg();
+  if(!c.token){if(manual){showTab('more');setTimeout(()=>{const d=document.querySelector('#ghTok').closest('details');d.open=true;d.scrollIntoView({behavior:'smooth'})},50);toast('Add your GitHub access key first')}return}
+  if(!c.owner||!c.repo){if(manual)alert('Open the app from its GitHub web address so it knows which repository to use.');return}
+  if(prBusy){if(manual)toast('Already refreshing…');return}
+  prBusy=true;const before=P.updated;prStatus('Asking GitHub…');
+  try{
+    const r=await fetch(`https://api.github.com/repos/${c.owner}/${c.repo}/actions/workflows/prices.yml/dispatches`,{method:'POST',
+      headers:{'Authorization':'Bearer '+c.token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28','Content-Type':'application/json'},body:JSON.stringify({ref:'main'})});
+    if(r.status!==204){const t=await r.text().catch(()=>'');throw new Error(r.status===401?'GitHub did not accept the access key (expired or mistyped?)':r.status===403||r.status===404?'The key is not allowed to run the job: check it has Actions "Read and write" for '+c.repo:'GitHub said '+r.status+' '+t.slice(0,120))}
+    c.last=Date.now();ghSaveCfg(c);
+    prStatus('Updating… (1–3 min)');if(manual)toast('Price update started');
+    // wait for the new prices.json to be published
+    for(let k=0;k<18;k++){await new Promise(res=>setTimeout(res,15000));
+      await loadPrices();if(P.updated&&P.updated!==before){prStatus('');toast('Prices updated');prBusy=false;return}
+      prStatus('Updating… '+Math.round((k+1)*15/60*10)/10+' min')}
+    prStatus('Still waiting. Check again shortly');
+  }catch(err){prStatus('');if(manual)alert('Could not refresh prices: '+err.message);else console.warn(err)}
+  prBusy=false}
+document.addEventListener('click',e=>{if(e.target.closest('.prRefresh'))refreshPrices(true)});
+$('ghSave').addEventListener('click',()=>{const c=ghCfg();const t=$('ghTok').value.trim();if(!t){alert('Paste the key first.');return}
+  c.token=t;c.auto=$('ghAuto').checked;ghSaveCfg(c);$('ghTok').value='';toast('Key saved');renderMore()});
+$('ghClear').addEventListener('click',()=>{const c=ghCfg();delete c.token;ghSaveCfg(c);toast('Key removed');renderMore()});
+$('ghAuto').addEventListener('change',e=>{const c=ghCfg();c.auto=e.target.checked;ghSaveCfg(c)});
+function autoRefresh(){const c=ghCfg();if(!c.token||!c.auto)return;
+  const age=P.updated?Date.now()-new Date(P.updated.replace('Z',':00Z')).getTime():1e12;
+  if(age>3600e3&&(!c.last||Date.now()-c.last>20*60e3))refreshPrices(false)}
 /* ---------- text size ---------- */
 function applyScale(){if((S.ui.textScale||1)>1.15)S.ui.textScale=1.15;const k=S.ui.textScale||1;const dm=screen.width<700&&window.innerWidth>screen.width*1.3;
   const f=dm?window.innerWidth/screen.width:1;
@@ -958,6 +1029,9 @@ $('pcFile').addEventListener('change',async e=>{
   const p=acc($('pcPlat').value);if(!p){alert('Pick the platform first.');return}
   if((d.fmt==='HL'&&!/hl|hargreaves/i.test(p.name))||(d.fmt==='AJB'&&!/ajb|aj bell|ajbell/i.test(p.name))){
     if(!confirm(`This looks like a ${d.fmt} file but you picked "${p.name}". Import into ${p.name} anyway?`))return}
+  $('pcOut').innerHTML=applyPlatformImport(d,p);
+});
+function applyPlatformImport(d,p){
   const date=d.date;let added=0,upd=0;const priced=[],manual=[],diffs=[];
   const fs=fundsOf(p.id);const seen=new Set();
   for(const r of d.rows){
@@ -980,12 +1054,79 @@ $('pcFile').addEventListener('change',async e=>{
     S.entries[date]=S.entries[date]||{};S.entries[date][c.id]=d.cash;seen.add(c.id)}
   const gone=fs.filter(f=>!seen.has(f.id)&&!f.archived&&!/^cash$/i.test(f.name));
   save();
-  $('pcOut').innerHTML=`<span class="up">✓</span> ${d.fmt} file dated ${fmtD(date)}: ${upd} holdings updated, ${added} added`+(d.cash!=null?`, cash ${gbp(d.cash)}`:'')+'.'+
+  return `<span class="up">✓</span> ${d.fmt} file dated ${fmtD(date)}: ${upd} holdings updated, ${added} added`+(d.cash!=null?`, cash ${gbp(d.cash)}`:'')+'.'+
     (manual.length?`<br><span class="muted">Value taken from the file (no price feed): ${manual.map(esc).join('; ')}</span>`:'')+
     (diffs.length?`<br><span class="muted">Differences over 0.5% (usually price timing or ${d.fmt}'s bid price): ${diffs.join('; ')}</span>`:'<br><span class="muted">All priced holdings agree with the file to within 0.5%.</span>')+
     (gone.length?`<br><span style="color:#e9c46a">In the app but not in this file (sold?): ${gone.map(f=>esc(f.name)).join('; ')}. Tick "Sold" on the Accounts tab and set their units to 0 if so.</span>`:'')+
     (!p.autoFrom?`<br><span class="muted">Tip: tick "Work out the total from its funds" for ${esc(p.name)} on the Accounts tab.</span>`:'');
-});
+}
+/* ---------- rebuild from files (quick restore) ---------- */
+let rbFiles=[];
+async function loadXLSX(){if(window.XLSX)return;await new Promise((res,rej)=>{const sc=document.createElement('script');
+  sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';sc.onload=res;sc.onerror=()=>rej(new Error('Could not load the Excel reader (needs an internet connection)'));document.head.appendChild(sc)})}
+const isoLocal=dt=>`${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`;
+function gridFromRows(rows){ // rows[0]: Date, d1, d2...; rows[2..]: name, v1, v2...
+  if(!rows.length||!/^date$/i.test(String(rows[0][0]).trim()))return null;
+  const dates=[];for(let j=1;j<rows[0].length;j++){const x=rows[0][j];let d=null;
+    if(x instanceof Date&&!isNaN(x))d=isoLocal(new Date(x.getTime()+12*3600e3));
+    else if(typeof x==='string'){const m=x.trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);if(m)d=`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`}
+    else if(typeof x==='number'&&x>30000&&x<80000)d=fromTs(Math.round((x-25569)*86400000));
+    dates.push(d)}
+  // fix month typos: a date that sits out of order between its neighbours is tried one month later (e.g. 01/04 between 30/04 and 03/05 -> 01/05)
+  for(let j=1;j<dates.length;j++){const d=dates[j],p=dates.slice(0,j).reverse().find(Boolean);if(!d||!p||d>p)continue;
+    const n=dates.slice(j+1).find(Boolean);const dt=new Date(ts(d));dt.setUTCMonth(dt.getUTCMonth()+1);const f=fromTs(dt.getTime());
+    if(f>p&&(!n||f<n))dates[j]=f}
+  const lines=[];for(let i=2;i<Math.min(rows.length,10);i++){const r=rows[i]||[];const name=String(r[0]??'').trim();if(!name)continue;
+    const vals=dates.map((d,j)=>{const v=r[j+1];const n=typeof v==='number'?v:num(v);return d&&!isNaN(n)?n:null});lines.push({name,vals})}
+  return {dates,lines}}
+async function readGrid(file){
+  if(/\.xls[xm]$/i.test(file.name)){await loadXLSX();const wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true});
+    const ws=wb.Sheets['Day sheet tracker']||wb.Sheets[wb.SheetNames[0]];return gridFromRows(XLSX.utils.sheet_to_json(ws,{header:1,raw:true}))}
+  return gridFromRows(parseCSV(await file.text()))}
+function renderRb(){const L=rbFiles.map(f=>`<div class="list-item"><span style="flex:1">${esc(f.name)}</span></div>`).join('');
+  document.querySelectorAll('.rbList').forEach(el=>el.innerHTML=L||'<p class="small muted">No files picked yet.</p>');
+  document.querySelectorAll('.rbGo').forEach(b=>b.disabled=!rbFiles.length)}
+document.addEventListener('change',e=>{if(!e.target.classList||!e.target.classList.contains('rbFile'))return;
+  for(const f of e.target.files)if(!rbFiles.some(x=>x.name===f.name))rbFiles.push(f);e.target.value='';renderRb()});
+document.addEventListener('click',async e=>{
+  if(e.target.closest('.rbClear')){rbFiles=[];renderRb();return}
+  if(!e.target.closest('.rbGo'))return;
+  const out=e.target.closest('.card').querySelector('.rbOut');
+  try{out.innerHTML=await rebuildFromFiles(rbFiles)}catch(err){out.innerHTML=`<span style="color:#f0696a">${esc(err.message)}</span>`}});
+async function rebuildFromFiles(files){
+  let backup=null,grid=null;const plats=[],unknown=[];
+  for(const f of files){
+    if(/\.json$/i.test(f.name)){try{const d=JSON.parse(await f.text());if(d.app==='wealth-tracker'&&(!backup||(d.exported||'')>(backup.exported||'')))backup=d;else if(d.app!=='wealth-tracker')unknown.push(f.name)}catch(e){unknown.push(f.name)}continue}
+    if(/\.xls[xm]$/i.test(f.name)){grid=await readGrid(f);if(!grid)unknown.push(f.name);continue}
+    const t=await f.text();if(/^\ufeff?date,/i.test(t)){grid=gridFromRows(parseCSV(t));continue}
+    const d=parsePlatformCSV(t);if(d)plats.push(d);else unknown.push(f.name)}
+  if(!backup&&!grid&&!plats.length)throw new Error('None of these files could be used. Pick a Wealth Tracker backup (.json), your SIPP Tracker workbook or export, and/or HL / AJ Bell portfolio downloads.');
+  const has=S.accounts.length>0;
+  if(has&&!confirm('This replaces the data on this device with what is rebuilt from these files. Carry on?'))return 'Cancelled.';
+  const ui=Object.assign({},S.ui);
+  S=backup?Object.assign(blank(),backup):blank();S.ui=Object.assign(ui,backup&&backup.ui||{});migrateUnits();
+  const msg=[];
+  if(backup)msg.push(`Backup from ${backup.exported?fmtD(backup.exported):'?'}: ${backup.accounts.length} accounts, ${Object.keys(backup.entries).length} dates, ${backup.flows.length} transfers.`);
+  let lastGrid=null;
+  if(grid){let n=0;
+    grid.lines.forEach((ln,k)=>{let a=tops().find(x=>x.name.trim().toLowerCase()===ln.name.toLowerCase());
+      if(!a){a={id:uid('a'),name:ln.name,group:k<3||/sipp|pension|aviva/i.test(ln.name)?'pension':'other',colour:nextColour(),archived:false,parentId:null,code:'',units:null};S.accounts.push(a)}
+      grid.dates.forEach((d,j)=>{const v=ln.vals[j];if(!d||v==null)return;
+        if(backup&&S.entries[d]&&S.entries[d][a.id]!=null)return;   // backup wins where it has a figure
+        (S.entries[d]=S.entries[d]||{})[a.id]=Math.round(v*100)/100;n++;if(!lastGrid||d>lastGrid)lastGrid=d})});
+    msg.push(`SIPP Tracker sheet: ${grid.lines.length} platforms, ${grid.dates.filter(Boolean).length} dates, last ${lastGrid?fmtD(lastGrid):'?'}.`)}
+  for(const d of plats){
+    let p=tops().find(a=>d.fmt==='HL'?/^hl\b|hargreaves/i.test(a.name):/ajb|aj bell|ajbell/i.test(a.name));
+    if(!p){p={id:uid('a'),name:d.fmt,group:'pension',colour:nextColour(),archived:false,parentId:null,code:'',units:null};S.accounts.push(p)}
+    const html=applyPlatformImport(d,p);
+    if(!p.autoFrom&&fundsOf(p.id).length){const base=lastGrid&&lastGrid>=d.date?lastGrid:d.date;p.autoFrom=fromTs(ts(base)+86400000)}
+    msg.push(`${esc(p.name)}: `+html.replace(/<br>.*$/s,'').replace(/<[^>]+>/g,''))}
+  S.ui.sel=(S.ui.sel||[]).filter(id=>GROUPS.some(g=>g.id===id)||acc(id));if(!S.ui.sel.length)S.ui.sel=['G:total','G:pension','G:other'];
+  delete S.ui.lastBackup;save();rbFiles=[];renderRb();
+  if(unknown.length)msg.push('Not used: '+unknown.map(esc).join(', '));
+  if(!backup)msg.push('<b>Transfers you had logged are not in these files</b>: add them again on the Transfers tab if you need them.');
+  setTimeout(()=>{render();renderRb()},0);
+  return '<span class="up">✓ Rebuilt.</span> '+msg.join('<br>')+'<br><b>Now tap “Save backup file” so next time it is one tap.</b>'}
 /* ---------- import holdings ---------- */
 $('impFile').addEventListener('change',async e=>{const f=e.target.files[0];if(f)$('impText').value=await f.text();e.target.value=''});
 function splitRow(l){
@@ -1020,7 +1161,7 @@ $('impGo').addEventListener('click',()=>{
 $('wipe').addEventListener('click',()=>{if(confirm('Delete ALL Wealth Tracker data on this device? Make a backup first if unsure.')&&confirm('Really delete everything?')){S=blank();S.ui={range:'ALL',sel:['G:total','G:pension','G:other'],valMode:'lines',grMode:'pct',rebase:100000};save();toast('Deleted');showTab('dash')}});
 
 /* ================= start ================= */
-applyScale();render();loadPrices();
+applyScale();render();loadPrices().then(autoRefresh);
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   const hadSW=!!navigator.serviceWorker.controller;let reloaded=false;
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadSW&&!reloaded){reloaded=true;location.reload()}});
